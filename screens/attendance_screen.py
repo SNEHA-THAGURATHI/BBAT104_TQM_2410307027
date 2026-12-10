@@ -201,7 +201,14 @@ class AttendanceScreen(ctk.CTkFrame):
         roll_number = self.student_details[selected]
         attendance_date = self.date_picker.get_date().isoformat()
         status = self.status_var.get()
+        confirm = messagebox.askyesno(
+            "Confirm Update",
+            f"Are you sure you want to change attendance for {selected} "
+            f"on {attendance_date} to {status}?"
+)
 
+        if not confirm:
+            return
         with get_connection() as connection:
 
             cursor = connection.execute("""
