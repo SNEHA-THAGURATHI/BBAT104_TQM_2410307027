@@ -378,13 +378,6 @@ class AttendanceApp(ctk.CTk):
             text="Export Summary to Excel",
             command=self.export_student_summary_excel
         ).pack(side="left", padx=5)
-        export_frame.pack(anchor="w", padx=15, pady=5)
-
-        ctk.CTkButton(
-            export_frame,
-            text="Export Summary to Excel",
-            command=self.export_student_summary_excel
-        ).pack(side="left", padx=5)
 
         ctk.CTkButton(
             export_frame,
