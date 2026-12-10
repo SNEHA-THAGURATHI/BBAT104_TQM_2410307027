@@ -2,6 +2,8 @@
 import customtkinter as ctk
 import sqlite3
 import tkinter.messagebox as messagebox
+import pandas as pd
+from tkinter import filedialog
 from datetime import date
 from tkcalendar import DateEntry
 
@@ -98,7 +100,11 @@ class AttendanceScreen(ctk.CTkFrame):
             text="Refresh Records",
             command=self.refresh_records
         ).pack(side="left", padx=8)
-
+        ctk.CTkButton(
+            button_frame,
+            text="Export to Excel",
+            command=self.export_to_excel
+        ).pack(side="left", padx=8)
         # Search
         self.search_var = ctk.StringVar()
 
@@ -290,3 +296,63 @@ class AttendanceScreen(ctk.CTkFrame):
                 self.records_frame,
                 text="No attendance records found."
             ).grid(row=1, column=0, padx=10, pady=15)
+
+    def export_to_excel(self):
+
+        search = self.search_var.get().strip()
+
+        with get_connection() as connection:
+
+            rows = connection.execute("""
+                SELECT
+                    students.roll_number AS Roll_Number,
+                    students.name AS Student_Name,
+                    attendance.attendance_date AS Date,
+                    attendance.status AS Status
+                FROM attendance
+                JOIN students
+                    ON attendance.student_id = students.student_id
+                WHERE students.roll_number LIKE ?
+                   OR students.name LIKE ?
+                ORDER BY attendance.attendance_date DESC
+            """, (f"%{search}%", f"%{search}%")).fetchall()
+
+        if not rows:
+            messagebox.showwarning(
+                "No Records",
+                "There are no attendance records to export."
+            )
+            return
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".xlsx",
+            filetypes=[("Excel Files", "*.xlsx")],
+            title="Save Attendance Report"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            df = pd.DataFrame(
+                rows,
+                columns=[
+                    "Roll Number",
+                    "Student Name",
+                    "Date",
+                    "Status"
+                ]
+            )
+
+            df.to_excel(file_path, index=False)
+
+            messagebox.showinfo(
+                "Export Successful",
+                "Attendance report exported successfully!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Export Failed",
+                f"Could not export report:\n{error}"
+            )
