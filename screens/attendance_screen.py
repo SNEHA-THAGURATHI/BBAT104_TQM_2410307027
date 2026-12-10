@@ -4,6 +4,11 @@ import sqlite3
 import tkinter.messagebox as messagebox
 import pandas as pd
 from tkinter import filedialog
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
 from datetime import date
 from tkcalendar import DateEntry
 
@@ -104,6 +109,11 @@ class AttendanceScreen(ctk.CTkFrame):
             button_frame,
             text="Export to Excel",
             command=self.export_to_excel
+        ).pack(side="left", padx=8)
+        ctk.CTkButton(
+            button_frame,
+            text="Export to PDF",
+            command=self.export_to_pdf
         ).pack(side="left", padx=8)
         # Search
         self.search_var = ctk.StringVar()
@@ -355,4 +365,108 @@ class AttendanceScreen(ctk.CTkFrame):
             messagebox.showerror(
                 "Export Failed",
                 f"Could not export report:\n{error}"
+            )
+    
+    def export_to_pdf(self):
+
+        search = self.search_var.get().strip()
+
+        with get_connection() as connection:
+
+            rows = connection.execute("""
+                SELECT
+                    students.roll_number,
+                    students.name,
+                    attendance.attendance_date,
+                    attendance.status
+                FROM attendance
+                JOIN students
+                    ON attendance.student_id = students.student_id
+                WHERE students.roll_number LIKE ?
+                   OR students.name LIKE ?
+                ORDER BY attendance.attendance_date DESC
+            """, (f"%{search}%", f"%{search}%")).fetchall()
+
+        if not rows:
+            messagebox.showwarning(
+                "No Records",
+                "There are no attendance records to export."
+            )
+            return
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            filetypes=[("PDF Files", "*.pdf")],
+            title="Save Attendance Report"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            document = SimpleDocTemplate(
+                file_path,
+                pagesize=landscape(A4),
+                rightMargin=30,
+                leftMargin=30,
+                topMargin=30,
+                bottomMargin=30
+            )
+
+            styles = getSampleStyleSheet()
+            elements = []
+
+            title = Paragraph(
+                "Attendance Management System",
+                styles["Title"]
+            )
+
+            elements.append(title)
+            elements.append(Spacer(1, 0.2 * inch))
+
+            subtitle = Paragraph(
+                "Student Attendance Report",
+                styles["Heading2"]
+            )
+
+            elements.append(subtitle)
+            elements.append(Spacer(1, 0.2 * inch))
+
+            table_data = [
+                ["Roll Number", "Student Name", "Date", "Status"]
+            ]
+
+            for record in rows:
+                table_data.append(list(record))
+
+            report_table = Table(
+                table_data,
+                repeatRows=1,
+                colWidths=[1.5 * inch, 3 * inch, 2 * inch, 2 * inch]
+            )
+
+            report_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+                 [colors.whitesmoke, colors.lightgrey]),
+                ("PADDING", (0, 0), (-1, -1), 8),
+            ]))
+
+            elements.append(report_table)
+
+            document.build(elements)
+
+            messagebox.showinfo(
+                "Export Successful",
+                "PDF attendance report exported successfully!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Export Failed",
+                f"Could not export PDF:\n{error}"
             )
