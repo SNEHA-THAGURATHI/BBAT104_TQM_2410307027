@@ -66,9 +66,9 @@ class AttendanceApp(ctk.CTk):
         )
 
         # Main content area
-        self.content = ctk.CTkFrame(
+        self.content = ctk.CTkScrollableFrame(
             self, corner_radius=0
-        )
+)
         self.content.grid(
             row=0, column=1, sticky="nsew", padx=15, pady=15
         )
@@ -211,6 +211,7 @@ class AttendanceApp(ctk.CTk):
         self.create_attendance_chart(
             self.content, attendance_data
 )
+        self.create_student_attendance_report()
     def create_stat_card(
         self, parent, title, value, row, column
     ):
@@ -338,3 +339,94 @@ class AttendanceApp(ctk.CTk):
             self.theme_button.configure(
                 text="Switch to Dark Mode"
             )
+
+    def create_student_attendance_report(self):
+
+        report_frame = ctk.CTkFrame(self.content)
+        report_frame.pack(
+            fill="both", expand=True, padx=25, pady=15
+        )
+
+        heading = ctk.CTkLabel(
+            report_frame,
+            text="Individual Student Attendance Report",
+            font=("Arial", 20, "bold")
+        )
+        heading.pack(anchor="w", padx=15, pady=15)
+
+        with get_connection() as connection:
+
+            records = connection.execute("""
+                SELECT
+                    students.roll_number,
+                    students.name,
+                    COUNT(attendance.attendance_id),
+                    SUM(
+                        CASE
+                            WHEN attendance.status = 'Present'
+                            THEN 1 ELSE 0
+                        END
+                    )
+                FROM students
+                LEFT JOIN attendance
+                    ON students.student_id = attendance.student_id
+                GROUP BY students.student_id
+                ORDER BY students.roll_number
+            """).fetchall()
+
+        table_frame = ctk.CTkScrollableFrame(
+            report_frame,
+            height=200
+        )
+        table_frame.pack(
+            fill="both", expand=True, padx=10, pady=10
+        )
+
+        headers = [
+            "Roll Number",
+            "Student Name",
+            "Total Records",
+            "Present Days",
+            "Attendance %"
+        ]
+
+        for column, heading in enumerate(headers):
+            ctk.CTkLabel(
+                table_frame,
+                text=heading,
+                font=("Arial", 12, "bold")
+            ).grid(
+                row=0, column=column,
+                padx=10, pady=10, sticky="w"
+            )
+
+        for row_index, record in enumerate(records, start=1):
+
+            roll_number, name, total, present = record
+
+            present = present or 0
+
+            percentage = (
+                (present / total) * 100
+                if total > 0 else 0
+            )
+
+            values = [
+                roll_number,
+                name,
+                total,
+                present,
+                f"{percentage:.2f}%"
+            ]
+
+            for column, value in enumerate(values):
+                ctk.CTkLabel(
+                    table_frame,
+                    text=str(value),
+                    font=("Arial", 12)
+                ).grid(
+                    row=row_index,
+                    column=column,
+                    padx=10, pady=8,
+                    sticky="w"
+                )
