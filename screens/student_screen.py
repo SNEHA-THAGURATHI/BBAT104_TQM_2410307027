@@ -398,10 +398,12 @@ class StudentScreen(ctk.CTkFrame):
             )
             return
 
+        student_name = self.name_entry.get().strip()
+
         confirm = messagebox.askyesno(
             "Confirm Delete",
-            "Are you sure you want to delete this student?"
-        )
+             f"Are you sure you want to delete {student_name}?"
+)
 
         if not confirm:
             return
@@ -422,11 +424,11 @@ class StudentScreen(ctk.CTkFrame):
             self.refresh_students()
 
         except sqlite3.IntegrityError:
-            messagebox.showerror(
-                "Cannot Delete",
-                "This student has attendance records. "
-                "Delete or manage those records first."
-            )
+            messagebox.showwarning(
+                "Deletion Not Allowed",
+                "This student has attendance records and cannot be deleted.\n\n"
+                "Please manage the attendance records before deleting this student."
+)
 
     def clear_form(self):
 
