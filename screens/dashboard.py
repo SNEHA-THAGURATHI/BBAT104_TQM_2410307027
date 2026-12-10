@@ -1,0 +1,257 @@
+from components.theme_manager import load_theme, apply_app_theme
+import customtkinter as ctk
+from datetime import date
+from database.db import get_connection
+
+
+class AttendanceApp(ctk.CTk):
+
+    def __init__(self):
+        super().__init__()
+
+        # Main window settings
+        self.title("Attendance Management System")
+        self.geometry("1100x650")
+        self.minsize(850, 550)
+
+        # Application theme
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+
+        # Main layout
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+
+        # Sidebar
+        self.sidebar = ctk.CTkFrame(
+            self, width=220, corner_radius=0
+        )
+        self.sidebar.grid(row=0, column=0, sticky="nsew")
+        self.sidebar.grid_propagate(False)
+
+        # Sidebar title
+        self.logo = ctk.CTkLabel(
+            self.sidebar,
+            text="ATTENDANCE\nMANAGEMENT",
+            font=("Arial", 20, "bold")
+        )
+        self.logo.pack(pady=30, padx=10)
+
+                # Navigation buttons
+        self.create_nav_button("Dashboard", self.show_dashboard)
+
+        self.create_nav_button(
+            "Student Management",
+            self.show_students
+        )
+
+        self.create_nav_button(
+            "Attendance Management",
+            self.show_attendance
+        )
+
+        self.create_nav_button(
+            "Settings",
+            self.show_settings
+        )
+        # Dark mode button
+        self.theme_button = ctk.CTkButton(
+            self.sidebar,
+            text="Switch to Dark Mode",
+            command=self.toggle_theme
+        )
+        self.theme_button.pack(
+            side="bottom", padx=15, pady=25, fill="x"
+        )
+
+        # Main content area
+        self.content = ctk.CTkFrame(
+            self, corner_radius=0
+        )
+        self.content.grid(
+            row=0, column=1, sticky="nsew", padx=15, pady=15
+        )
+
+        self.show_dashboard()
+        apply_app_theme(self, load_theme())
+    def create_nav_button(self, text, command):
+
+        button = ctk.CTkButton(
+            self.sidebar,
+            text=text,
+            height=42,
+            anchor="w",
+            command=command
+        )
+
+        button.pack(
+            padx=15, pady=8, fill="x"
+        )
+
+    
+    def clear_content(self):
+        for widget in self.content.winfo_children():
+            widget.destroy()
+
+    def show_dashboard(self):
+        self.clear_content()
+
+        title = ctk.CTkLabel(
+            self.content,
+            text="Dashboard Overview",
+            font=("Arial", 28, "bold")
+        )
+        title.pack(anchor="w", padx=25, pady=(30, 10))
+
+        subtitle = ctk.CTkLabel(
+            self.content,
+            text="Welcome to your Attendance Management System",
+            font=("Arial", 14)
+        )
+        subtitle.pack(anchor="w", padx=25, pady=5)
+
+        # Get statistics from database
+        with get_connection() as connection:
+
+            total_students = connection.execute(
+                "SELECT COUNT(*) FROM students"
+            ).fetchone()[0]
+
+            total_records = connection.execute(
+                "SELECT COUNT(*) FROM attendance"
+            ).fetchone()[0]
+
+            present_today = connection.execute(
+                """
+                SELECT COUNT(*) FROM attendance
+                WHERE attendance_date = ?
+                AND status = 'Present'
+                """,
+                (date.today().isoformat(),)
+            ).fetchone()[0]
+
+            absent_today = connection.execute(
+                """
+                SELECT COUNT(*) FROM attendance
+                WHERE attendance_date = ?
+                AND status = 'Absent'
+                """,
+                (date.today().isoformat(),)
+            ).fetchone()[0]
+
+        # Statistics section
+        stats_frame = ctk.CTkFrame(
+            self.content, fg_color="transparent"
+        )
+        stats_frame.pack(
+            fill="x", padx=20, pady=30
+        )
+
+        stats_frame.grid_columnconfigure(
+            (0, 1), weight=1
+        )
+
+        self.create_stat_card(
+            stats_frame, "Total Students",
+            total_students, 0, 0
+        )
+
+        self.create_stat_card(
+            stats_frame, "Total Attendance Records",
+            total_records, 0, 1
+        )
+
+        self.create_stat_card(
+            stats_frame, "Present Today",
+            present_today, 1, 0
+        )
+
+        self.create_stat_card(
+            stats_frame, "Absent Today",
+            absent_today, 1, 1
+        )
+
+        # Date information
+        today_label = ctk.CTkLabel(
+            self.content,
+            text=f"Today's Date: {date.today()}",
+            font=("Arial", 16, "bold")
+        )
+        today_label.pack(anchor="w", padx=25, pady=10)
+
+    def create_stat_card(
+        self, parent, title, value, row, column
+    ):
+
+        card = ctk.CTkFrame(
+            parent, corner_radius=12
+        )
+        card.grid(
+            row=row, column=column,
+            padx=10, pady=10, sticky="nsew"
+        )
+
+        heading = ctk.CTkLabel(
+            card,
+            text=title,
+            font=("Arial", 15)
+        )
+        heading.pack(pady=(20, 8))
+
+        number = ctk.CTkLabel(
+            card,
+            text=str(value),
+            font=("Arial", 30, "bold")
+        )
+        number.pack(pady=(5, 20))
+
+    def show_placeholder(self, section):
+
+        self.clear_content()
+
+        heading = ctk.CTkLabel(
+            self.content,
+            text=section,
+            font=("Arial", 28, "bold")
+        )
+        heading.pack(pady=50)
+
+        message = ctk.CTkLabel(
+            self.content,
+            text="This screen will be developed in the next stage.",
+            font=("Arial", 15)
+        )
+        message.pack(pady=10)
+    def show_students(self):
+        self.clear_content()
+
+        from screens.student_screen import StudentScreen
+
+        student_screen = StudentScreen(self.content)
+        student_screen.pack(fill="both", expand=True)
+    def show_attendance(self):
+        self.clear_content()
+
+        from screens.attendance_screen import AttendanceScreen
+
+        AttendanceScreen(self.content)
+    def show_settings(self):
+        self.clear_content()
+
+        from screens.settings_screen import SettingsScreen
+
+        SettingsScreen(self.content)
+    def toggle_theme(self):
+
+        current_mode = ctk.get_appearance_mode()
+
+        if current_mode == "Light":
+            ctk.set_appearance_mode("Dark")
+            self.theme_button.configure(
+                text="Switch to Light Mode"
+            )
+        else:
+            ctk.set_appearance_mode("Light")
+            self.theme_button.configure(
+                text="Switch to Dark Mode"
+            )
