@@ -340,6 +340,7 @@ class AttendanceApp(ctk.CTk):
                 text="Switch to Dark Mode"
             )
 
+    
     def create_student_attendance_report(self):
 
         report_frame = ctk.CTkFrame(self.content)
@@ -387,7 +388,8 @@ class AttendanceApp(ctk.CTk):
             "Student Name",
             "Total Records",
             "Present Days",
-            "Attendance %"
+            "Attendance %",
+            "Alert"
         ]
 
         for column, heading in enumerate(headers):
@@ -400,6 +402,8 @@ class AttendanceApp(ctk.CTk):
                 padx=10, pady=10, sticky="w"
             )
 
+        low_attendance_count = 0
+
         for row_index, record in enumerate(records, start=1):
 
             roll_number, name, total, present = record
@@ -410,6 +414,14 @@ class AttendanceApp(ctk.CTk):
                 (present / total) * 100
                 if total > 0 else 0
             )
+
+            if total == 0 or percentage < 75:
+                alert = "Low Attendance"
+                alert_color = "red"
+                low_attendance_count += 1
+            else:
+                alert = "Good"
+                alert_color = "green"
 
             values = [
                 roll_number,
@@ -430,3 +442,22 @@ class AttendanceApp(ctk.CTk):
                     padx=10, pady=8,
                     sticky="w"
                 )
+
+            ctk.CTkLabel(
+                table_frame,
+                text=alert,
+                text_color=alert_color,
+                font=("Arial", 12, "bold")
+            ).grid(
+                row=row_index,
+                column=5,
+                padx=10, pady=8
+            )
+
+        warning = ctk.CTkLabel(
+            report_frame,
+            text=f"Students with low attendance: {low_attendance_count}",
+            font=("Arial", 14, "bold"),
+            text_color="red"
+        )
+        warning.pack(anchor="w", padx=15, pady=10)
