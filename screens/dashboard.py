@@ -4,6 +4,18 @@ from datetime import date
 from database.db import get_connection
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import pandas as pd
+from tkinter import filedialog
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.platypus import (
+    SimpleDocTemplate, Table, TableStyle,
+    Paragraph, Spacer
+)
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
+import tkinter.messagebox as messagebox
 
 class AttendanceApp(ctk.CTk):
 
@@ -355,6 +367,30 @@ class AttendanceApp(ctk.CTk):
         )
         heading.pack(anchor="w", padx=15, pady=15)
 
+        export_frame = ctk.CTkFrame(
+            report_frame,
+            fg_color="transparent"
+        )
+        export_frame.pack(anchor="w", padx=15, pady=5)
+
+        ctk.CTkButton(
+            export_frame,
+            text="Export Summary to Excel",
+            command=self.export_student_summary_excel
+        ).pack(side="left", padx=5)
+        export_frame.pack(anchor="w", padx=15, pady=5)
+
+        ctk.CTkButton(
+            export_frame,
+            text="Export Summary to Excel",
+            command=self.export_student_summary_excel
+        ).pack(side="left", padx=5)
+
+        ctk.CTkButton(
+            export_frame,
+            text="Export Summary to PDF",
+            command=self.export_student_summary_pdf
+        ).pack(side="left", padx=5)
         with get_connection() as connection:
 
             records = connection.execute("""
@@ -461,3 +497,191 @@ class AttendanceApp(ctk.CTk):
             text_color="red"
         )
         warning.pack(anchor="w", padx=15, pady=10)
+    
+    def get_student_summary_data(self):
+
+        with get_connection() as connection:
+
+            records = connection.execute("""
+                SELECT
+                    students.roll_number,
+                    students.name,
+                    COUNT(attendance.attendance_id),
+                    SUM(
+                        CASE
+                            WHEN attendance.status = 'Present'
+                            THEN 1 ELSE 0
+                        END
+                    )
+                FROM students
+                LEFT JOIN attendance
+                    ON students.student_id = attendance.student_id
+                GROUP BY students.student_id
+                ORDER BY students.roll_number
+            """).fetchall()
+
+        summary = []
+
+        for roll_number, name, total, present in records:
+
+            present = present or 0
+
+            percentage = (
+                (present / total) * 100
+                if total > 0 else 0
+            )
+
+            status = (
+                "Good"
+                if total > 0 and percentage >= 75
+                else "Low Attendance"
+            )
+
+            summary.append([
+                roll_number,
+                name,
+                total,
+                present,
+                f"{percentage:.2f}%",
+                status
+            ])
+
+        return summary
+    
+    def export_student_summary_excel(self):
+
+        data = self.get_student_summary_data()
+
+        if not data:
+            messagebox.showwarning(
+                "No Students",
+                "No student records available to export."
+            )
+            return
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".xlsx",
+            filetypes=[("Excel Files", "*.xlsx")],
+            title="Save Student Attendance Summary"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            df = pd.DataFrame(
+                data,
+                columns=[
+                    "Roll Number",
+                    "Student Name",
+                    "Total Records",
+                    "Present Days",
+                    "Attendance %",
+                    "Attendance Status"
+                ]
+            )
+
+            df.to_excel(file_path, index=False)
+
+            messagebox.showinfo(
+                "Success",
+                "Student attendance summary exported to Excel!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Export Failed",
+                f"Could not export Excel file:\n{error}"
+            )
+    
+    def export_student_summary_pdf(self):
+
+        data = self.get_student_summary_data()
+
+        if not data:
+            messagebox.showwarning(
+                "No Students",
+                "No student records available to export."
+            )
+            return
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            filetypes=[("PDF Files", "*.pdf")],
+            title="Save Student Attendance Summary"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            document = SimpleDocTemplate(
+                file_path,
+                pagesize=landscape(A4),
+                rightMargin=25,
+                leftMargin=25,
+                topMargin=30,
+                bottomMargin=30
+            )
+
+            styles = getSampleStyleSheet()
+            elements = []
+
+            elements.append(
+                Paragraph(
+                    "Student Attendance Summary",
+                    styles["Title"]
+                )
+            )
+
+            elements.append(Spacer(1, 0.2 * inch))
+
+            table_data = [[
+                "Roll Number",
+                "Student Name",
+                "Total Records",
+                "Present Days",
+                "Attendance %",
+                "Attendance Status"
+            ]]
+
+            table_data.extend(data)
+
+            report_table = Table(
+                table_data,
+                repeatRows=1,
+                colWidths=[
+                    1.1 * inch,
+                    2 * inch,
+                    1.2 * inch,
+                    1.2 * inch,
+                    1.2 * inch,
+                    1.7 * inch
+                ]
+            )
+
+            report_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+                 [colors.whitesmoke, colors.lightgrey]),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("PADDING", (0, 0), (-1, -1), 7)
+            ]))
+
+            elements.append(report_table)
+            document.build(elements)
+
+            messagebox.showinfo(
+                "Success",
+                "Student attendance summary exported to PDF!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Export Failed",
+                f"Could not export PDF:\n{error}"
+            )
