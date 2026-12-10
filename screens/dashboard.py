@@ -2,7 +2,8 @@ from components.theme_manager import load_theme, apply_app_theme
 import customtkinter as ctk
 from datetime import date
 from database.db import get_connection
-
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 class AttendanceApp(ctk.CTk):
 
@@ -131,6 +132,21 @@ class AttendanceApp(ctk.CTk):
                 (present_records / total_records) * 100
                 if total_records > 0 else 0
 )
+            status_counts = connection.execute("""
+                SELECT status, COUNT(*)
+                FROM attendance
+                GROUP BY status
+            """).fetchall()
+
+            attendance_data = {
+                "Present": 0,
+                "Absent": 0,
+                "Late": 0
+}
+
+            for status, count in status_counts:
+                if status in attendance_data:
+                    attendance_data[status] = count
             present_today = connection.execute(
                 """
                 SELECT COUNT(*) FROM attendance
@@ -154,35 +170,36 @@ class AttendanceApp(ctk.CTk):
             self.content, fg_color="transparent"
         )
         stats_frame.pack(
-            fill="x", padx=20, pady=30
-        )
+            fill="x", padx=20, pady=8
+)
 
         stats_frame.grid_columnconfigure(
-            (0, 1), weight=1
-        )
+            (0, 1, 2), weight=1
+)
 
         self.create_stat_card(
             stats_frame, "Total Students",
             total_students, 0, 0
-        )
+)
 
         self.create_stat_card(
             stats_frame, "Total Attendance Records",
             total_records, 0, 1
-        )
+)
 
         self.create_stat_card(
             stats_frame, "Present Today",
-            present_today, 1, 0
-        )
+            present_today, 0, 2
+)
 
         self.create_stat_card(
             stats_frame, "Absent Today",
-            absent_today, 1, 1
-        )
+            absent_today, 1, 0
+)
+
         self.create_stat_card(
             stats_frame, "Overall Attendance",
-            f"{attendance_percentage:.2f}%", 2, 0
+            f"{attendance_percentage:.2f}%", 1, 1
 )
         # Date information
         today_label = ctk.CTkLabel(
@@ -191,7 +208,9 @@ class AttendanceApp(ctk.CTk):
             font=("Arial", 16, "bold")
         )
         today_label.pack(anchor="w", padx=25, pady=10)
-
+        self.create_attendance_chart(
+            self.content, attendance_data
+)
     def create_stat_card(
         self, parent, title, value, row, column
     ):
@@ -217,7 +236,58 @@ class AttendanceApp(ctk.CTk):
             font=("Arial", 30, "bold")
         )
         number.pack(pady=(5, 20))
+    def create_attendance_chart(self, parent, attendance_data):
 
+        chart_frame = ctk.CTkFrame(parent)
+        chart_frame.pack(
+            fill="both", expand=True, padx=25, pady=10
+)
+
+        chart_title = ctk.CTkLabel(
+            chart_frame,
+            text="Attendance Distribution",
+            font=("Arial", 20, "bold")
+    )
+        chart_title.pack(pady=10)
+
+        labels = ["Present", "Absent", "Late"]
+
+        values = [
+            attendance_data["Present"],
+            attendance_data["Absent"],
+            attendance_data["Late"]
+    ]
+
+        if sum(values) == 0:
+            no_data = ctk.CTkLabel(
+                chart_frame,
+                text="No attendance data available."
+        )
+            no_data.pack(pady=20)
+            return
+
+        figure, axis = plt.subplots(figsize=(7, 4), dpi=100)
+        axis.pie(
+            values,
+            labels=labels,
+            autopct="%1.1f%%",
+            startangle=90
+    )
+
+        axis.set_title("Attendance Overview")
+
+        figure.tight_layout()
+
+        canvas = FigureCanvasTkAgg(
+            figure,
+            master=chart_frame
+    )
+
+        canvas.draw()
+
+        canvas.get_tk_widget().pack(
+            fill="both", expand=True
+    )
     def show_placeholder(self, section):
 
         self.clear_content()
