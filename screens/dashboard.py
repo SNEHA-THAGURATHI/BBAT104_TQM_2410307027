@@ -120,7 +120,17 @@ class AttendanceApp(ctk.CTk):
             total_records = connection.execute(
                 "SELECT COUNT(*) FROM attendance"
             ).fetchone()[0]
+            present_records = connection.execute(
+    """
+                SELECT COUNT(*) FROM attendance
+                WHERE status = 'Present'
+    """
+            ).fetchone()[0]
 
+            attendance_percentage = (
+                (present_records / total_records) * 100
+                if total_records > 0 else 0
+)
             present_today = connection.execute(
                 """
                 SELECT COUNT(*) FROM attendance
@@ -170,7 +180,10 @@ class AttendanceApp(ctk.CTk):
             stats_frame, "Absent Today",
             absent_today, 1, 1
         )
-
+        self.create_stat_card(
+            stats_frame, "Overall Attendance",
+            f"{attendance_percentage:.2f}%", 2, 0
+)
         # Date information
         today_label = ctk.CTkLabel(
             self.content,
