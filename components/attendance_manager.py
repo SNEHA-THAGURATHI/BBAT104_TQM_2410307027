@@ -6,18 +6,40 @@ from database.db import get_connection
 
 VALID_STATUSES = ["Present", "Absent", "Late"]
 
+def validate_attendance(roll_number, attendance_date, status):
+    """Validate attendance information."""
+
+    if not roll_number or not roll_number.strip():
+        return False, "Roll number is required."
+
+    if not attendance_date or not str(attendance_date).strip():
+        return False, "Attendance date is required."
+
+    try:
+        date.fromisoformat(str(attendance_date).strip())
+    except ValueError:
+        return False, "Invalid date. Use YYYY-MM-DD format."
+
+    if status not in VALID_STATUSES:
+        return False, "Choose Present, Absent or Late."
+
+    return True, "Valid attendance information."
+
 
 def mark_attendance(roll_number, attendance_date, status):
     """Mark attendance for a student."""
 
-    if status not in VALID_STATUSES:
-        print("Invalid status. Choose Present, Absent or Late.")
+    is_valid, message = validate_attendance(
+        roll_number, attendance_date, status
+    )
+
+    if not is_valid:
+        print(message)
         return
 
     try:
         with get_connection() as connection:
 
-            # Find student using roll number
             cursor = connection.execute("""
                 SELECT student_id
                 FROM students
@@ -32,7 +54,6 @@ def mark_attendance(roll_number, attendance_date, status):
 
             student_id = student[0]
 
-            # Insert attendance
             connection.execute("""
                 INSERT INTO attendance
                 (student_id, attendance_date, status)
@@ -83,8 +104,12 @@ def view_attendance():
 def update_attendance(roll_number, attendance_date, new_status):
     """Update an existing attendance record."""
 
-    if new_status not in VALID_STATUSES:
-        print("Invalid attendance status.")
+    is_valid, message = validate_attendance(
+        roll_number, attendance_date, new_status
+    )
+
+    if not is_valid:
+        print(message)
         return
 
     with get_connection() as connection:
