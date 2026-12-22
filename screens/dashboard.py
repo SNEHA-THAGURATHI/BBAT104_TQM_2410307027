@@ -112,14 +112,16 @@ class AttendanceApp(ctk.CTk):
         title = ctk.CTkLabel(
             self.content,
             text="Dashboard Overview",
-            font=("Arial", 28, "bold")
+            font=("Arial", 28, "bold"),
+            text_color=("#1F2937", "#FFFFFF")
         )
         title.pack(anchor="w", padx=25, pady=(30, 10))
 
         subtitle = ctk.CTkLabel(
             self.content,
             text="Welcome to your Attendance Management System",
-            font=("Arial", 14)
+            font=("Arial", 14),
+            text_color=("#374151", "#D1D5DB")
         )
         subtitle.pack(anchor="w", padx=25, pady=5)
 
@@ -217,7 +219,8 @@ class AttendanceApp(ctk.CTk):
         today_label = ctk.CTkLabel(
             self.content,
             text=f"Today's Date: {date.today()}",
-            font=("Arial", 16, "bold")
+            font=("Arial", 16, "bold"),
+            text_color=("#1F2937", "#FFFFFF")
         )
         today_label.pack(anchor="w", padx=25, pady=10)
         self.create_attendance_chart(

@@ -60,17 +60,18 @@ def apply_app_theme(root, theme_name):
             if isinstance(widget, ctk.CTkButton):
                 widget.configure(
                     fg_color=colors["primary"],
-                    hover_color=colors["hover"]
+                    hover_color=colors["hover"],
+                    text_color=("#FFFFFF", "#FFFFFF")
                 )
 
             elif isinstance(widget, ctk.CTkFrame):
                 widget.configure(
-                    fg_color=colors["background"]
+                    fg_color=(colors["background"], "#1F2937")
                 )
 
             elif isinstance(widget, ctk.CTkLabel):
                 widget.configure(
-                    text_color=colors["text"]
+                    text_color=(colors["text"], "#F9FAFB")
                 )
 
         except Exception:
